@@ -6,6 +6,9 @@ The official training order is:
 cold-start SFT -> agentic GRPO RL -> self-trace RFT
 ```
 
+The verified local SGLang environment and its version constraints are
+documented in [ENVIRONMENT_REPORT.md](ENVIRONMENT_REPORT.md).
+
 ## Verified local data
 
 ```text
@@ -35,9 +38,14 @@ export LONGVT_MCP_MAX_FRAMES=64
 ## Preflight
 
 ```bash
-/data/caojingqi/miniconda3/envs/longvt/bin/python \
+export ROLLOUT_NAME=sglang
+/data/caojingqi/miniconda3/envs/longvt-rl/bin/python \
   scripts/rl/preflight.py
 ```
+
+`ROLLOUT_NAME` selects the required rollout backend (`sglang` by default, or
+`vllm`). The preflight requires only that backend, while still reporting both
+packages.
 
 The full official GRPO script targets 8 nodes x 8 GPUs. A local single-node
 smoke should be prepared only after the full SFT evaluation and comparison
@@ -52,8 +60,8 @@ LLM_AS_A_JUDGE_BASE=http://<judge-host>:<port>/v1 \
 
 It defaults to two optimizer steps, two rollouts per prompt, an 8K prompt cap,
 a 2K response cap, and at most two assistant/tool turns. It uses vLLM rollout
-by default because the current environment has vLLM but not SGLang. Set
-`ROLLOUT_NAME=sglang` when the official SGLang environment is installed.
+by default. Set `ROLLOUT_NAME=sglang` when using the dedicated official
+SGLang environment created below.
 
 ## Dedicated environment
 
