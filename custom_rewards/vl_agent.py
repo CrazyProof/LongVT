@@ -24,7 +24,10 @@ from openai import OpenAI
 
 # from rouge_score import rouge_scorer
 
-openai_api_key = "EMPTY"
+openai_api_key = os.getenv(
+    "LLM_AS_A_JUDGE_API_KEY",
+    os.getenv("OPENAI_API_KEY", "EMPTY"),
+)
 openai_api_base_list = [
     os.environ.get("LLM_AS_A_JUDGE_BASE", "YOUR_API_BASE"), # e.g. http://localhost:8000/v1
 ]
@@ -37,11 +40,20 @@ for api_base in openai_api_base_list:
     )
     client_list.append(client)
 model_name_list = []
+preferred_model = os.getenv(
+    "LLM_AS_A_JUDGE_MODEL",
+    os.getenv("OPENAI_MODEL_NAME"),
+)
 for client in client_list:
-    response = requests.get(f"{api_base}/models")
+    response = requests.get(
+        f"{api_base}/models",
+        headers={"Authorization": f"Bearer {openai_api_key}"},
+        timeout=30,
+    )
+    response.raise_for_status()
     # print(response)
     models = response.json()
-    model_name_list.append(models["data"][0]["id"])
+    model_name_list.append(preferred_model or models["data"][0]["id"])
 
 
 def get_chat_template():

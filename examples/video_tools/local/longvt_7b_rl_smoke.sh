@@ -8,11 +8,18 @@ VAL_DATA=${LONGVT_RL_VAL_DATA:-$ROOT/data/annotations/longvt_rl_val_114.parquet}
 TOOL_CONFIG=${LONGVT_TOOL_CONFIG:-$ROOT/examples/video_tools/config/local/mcp_tool_config.yaml}
 OUTPUT=${LONGVT_RL_OUTPUT:-$ROOT/runs/rl-smoke}
 
-GPUS_PER_NODE=${GPUS_PER_NODE:-4}
-TRAIN_BATCH=${TRAIN_BATCH:-4}
+GPUS_PER_NODE=${GPUS_PER_NODE:-6}
+TRAIN_BATCH=${TRAIN_BATCH:-6}
 ROLLOUT_N=${ROLLOUT_N:-2}
 TOTAL_STEPS=${TOTAL_STEPS:-2}
 ROLLOUT_NAME=${ROLLOUT_NAME:-vllm}
+ROLLOUT_TP=${ROLLOUT_TP:-2}
+ROLLOUT_MEM_UTIL=${ROLLOUT_MEM_UTIL:-0.40}
+ROLLOUT_MAX_TOTAL_TOKENS=${ROLLOUT_MAX_TOTAL_TOKENS:-12288}
+MULTI_STAGE_WAKE_UP=${MULTI_STAGE_WAKE_UP:-false}
+OFFLOAD_PARAMS=${OFFLOAD_PARAMS:-true}
+OFFLOAD_REF_PARAMS=${OFFLOAD_REF_PARAMS:-true}
+USE_TORCH_COMPILE=${USE_TORCH_COMPILE:-false}
 if [ "$ROLLOUT_NAME" = "sglang" ]; then
   SGLANG_VIDEO=${SGLANG_VIDEO:-true}
 else
@@ -22,6 +29,7 @@ MAX_PROMPT_LENGTH=${MAX_PROMPT_LENGTH:-8192}
 MAX_RESPONSE_LENGTH=${MAX_RESPONSE_LENGTH:-2048}
 MAX_ASSISTANT_TURNS=${MAX_ASSISTANT_TURNS:-2}
 MAX_TOOL_CALLS=${MAX_TOOL_CALLS:-2}
+MAX_VIDEO_FRAMES=${MAX_VIDEO_FRAMES:-32}
 
 if [ -z "${LLM_AS_A_JUDGE_BASE:-}" ]; then
   echo "LLM_AS_A_JUDGE_BASE must point to the reward/judge OpenAI-compatible endpoint." >&2
@@ -30,6 +38,7 @@ fi
 
 export LONGVT_VIDEO_DIR=${LONGVT_VIDEO_DIR:-$ROOT/media}
 export LONGVT_MCP_MAX_FRAMES=${LONGVT_MCP_MAX_FRAMES:-32}
+export LONGVT_VIDEO_MAX_FRAMES=${LONGVT_VIDEO_MAX_FRAMES:-$MAX_VIDEO_FRAMES}
 export FORCE_QWENVL_VIDEO_READER=${FORCE_QWENVL_VIDEO_READER:-av}
 export TOKENIZERS_PARALLELISM=false
 
@@ -59,12 +68,17 @@ python3 -m verl.trainer.main_ppo \
   actor_rollout_ref.actor.kl_loss_coef=0.001 \
   actor_rollout_ref.actor.kl_loss_type=low_var_kl \
   actor_rollout_ref.actor.entropy_coeff=0 \
-  actor_rollout_ref.actor.fsdp_config.param_offload=false \
+  actor_rollout_ref.actor.use_torch_compile="$USE_TORCH_COMPILE" \
+  actor_rollout_ref.actor.fsdp_config.param_offload="$OFFLOAD_PARAMS" \
   actor_rollout_ref.actor.fsdp_config.optimizer_offload=false \
+  actor_rollout_ref.actor.fsdp_config.mixed_precision.reduce_dtype=bf16 \
+  actor_rollout_ref.actor.fsdp_config.mixed_precision.buffer_dtype=bf16 \
   actor_rollout_ref.actor.ulysses_sequence_parallel_size=1 \
   actor_rollout_ref.rollout.name="$ROLLOUT_NAME" \
-  actor_rollout_ref.rollout.tensor_model_parallel_size=1 \
-  actor_rollout_ref.rollout.gpu_memory_utilization=0.35 \
+  actor_rollout_ref.rollout.tensor_model_parallel_size="$ROLLOUT_TP" \
+  actor_rollout_ref.rollout.multi_stage_wake_up="$MULTI_STAGE_WAKE_UP" \
+  actor_rollout_ref.rollout.gpu_memory_utilization="$ROLLOUT_MEM_UTIL" \
+  +actor_rollout_ref.rollout.max_total_tokens="$ROLLOUT_MAX_TOTAL_TOKENS" \
   actor_rollout_ref.rollout.n="$ROLLOUT_N" \
   actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu=1 \
   actor_rollout_ref.rollout.multi_turn.tool_config_path="$TOOL_CONFIG" \
@@ -72,7 +86,9 @@ python3 -m verl.trainer.main_ppo \
   actor_rollout_ref.rollout.multi_turn.max_tool_call="$MAX_TOOL_CALLS" \
   actor_rollout_ref.rollout.multi_turn.tokenization_sanity_check_mode=disable \
   actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu=1 \
-  actor_rollout_ref.ref.fsdp_config.param_offload=false \
+  actor_rollout_ref.ref.fsdp_config.param_offload="$OFFLOAD_REF_PARAMS" \
+  actor_rollout_ref.ref.fsdp_config.mixed_precision.reduce_dtype=bf16 \
+  actor_rollout_ref.ref.fsdp_config.mixed_precision.buffer_dtype=bf16 \
   algorithm.use_kl_in_reward=false \
   custom_reward_function.path="$ROOT/custom_rewards/tool_reward.py" \
   +custom_reward_function.reward_kwargs.use_iou_reward=true \

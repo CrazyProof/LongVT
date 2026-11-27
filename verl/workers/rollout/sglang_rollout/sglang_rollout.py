@@ -441,6 +441,7 @@ class SGLangRollout(BaseRollout):
                 model_path=actor_module,
                 dtype=self.config.dtype,
                 mem_fraction_static=self.config.gpu_memory_utilization,
+                max_total_tokens=self.config.get("max_total_tokens", None),
                 enable_memory_saver=True,
                 base_gpu_id=0,
                 gpu_id_step=1,

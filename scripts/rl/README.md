@@ -61,7 +61,12 @@ LLM_AS_A_JUDGE_BASE=http://<judge-host>:<port>/v1 \
 It defaults to two optimizer steps, two rollouts per prompt, an 8K prompt cap,
 a 2K response cap, and at most two assistant/tool turns. It uses vLLM rollout
 by default. Set `ROLLOUT_NAME=sglang` when using the dedicated official
-SGLang environment created below.
+SGLang environment created below. The current conservative profile uses six
+24 GB GPUs, `ROLLOUT_TP=2`, a batch size of six, 32 global video frames, and 32
+cropped frames. It reaches the first rollout, but the 24 GB hybrid-engine
+configuration still runs out of memory during FSDP-to-SGLang weight sync.
+See [SMOKE_STATUS.md](SMOKE_STATUS.md) for the verified boundary and remaining
+options.
 
 ## Dedicated environment
 

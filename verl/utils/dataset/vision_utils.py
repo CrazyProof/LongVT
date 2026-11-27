@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 from io import BytesIO
+from pathlib import Path
 from typing import Optional
 
 import torch
@@ -77,6 +79,26 @@ def process_video(
 
     # Shallow copy... since we might want to add some keys
     video = dict(video)
+
+    source = video.get("video")
+    if isinstance(source, str) and source.startswith("file://"):
+        source_path = Path(source.removeprefix("file://"))
+        if not source_path.is_absolute():
+            video_root = os.getenv("LONGVT_VIDEO_DIR")
+            if video_root:
+                candidate = Path(video_root) / source_path
+                if not candidate.exists():
+                    candidate = Path(video_root) / source_path.name
+                if not candidate.exists():
+                    raise FileNotFoundError(f"Video file not found: {candidate}")
+                video["video"] = candidate.resolve().as_uri()
+
+    max_frames_override = os.getenv("LONGVT_VIDEO_MAX_FRAMES")
+    if max_frames_override:
+        video["max_frames"] = min(
+            int(video.get("max_frames", int(max_frames_override))),
+            int(max_frames_override),
+        )
 
     contains_sampling_rules = "nframes" in video or "fps" in video
     if not contains_sampling_rules:

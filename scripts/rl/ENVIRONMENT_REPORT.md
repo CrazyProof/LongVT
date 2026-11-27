@@ -68,15 +68,8 @@ export LONGVT_VIDEO_DIR=/data/caojingqi/LongVT/media
 
 ## GRPO Smoke Status
 
-The complete four-GPU Hydra configuration assembles successfully with the
-conservative smoke settings. The model rollout was not started because at the
-verification time fewer than four GPUs had enough free memory. Launch only
-after Preflight passes and four GPUs are idle:
-
-```bash
-PATH=/data/caojingqi/miniconda3/envs/longvt-rl/bin:$PATH \
-ROLLOUT_NAME=sglang \
-LLM_AS_A_JUDGE_BASE=https://llmapi.paratera.com/v1 \
-GPUS_PER_NODE=4 \
-  bash examples/video_tools/local/longvt_7b_rl_smoke.sh
-```
+The smoke reaches model loading, MCP discovery, and the first rollout stage.
+On 24 GB RTX 4090 GPUs it is currently blocked by hybrid-engine memory
+pressure during the FSDP-to-SGLang weight synchronization. The exact tested
+configurations and next options are documented in
+[SMOKE_STATUS.md](SMOKE_STATUS.md).
